@@ -16,6 +16,7 @@ return {
 	local_commands = {} :: {
 		[string]: {
 			representation: types.CommandRepresentation,
+			arguments: { any },
 		},
 	},
 

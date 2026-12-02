@@ -135,7 +135,7 @@ local function register_command(data: net.RegisterCommandPacket)
 		permissions = data.permissions,
 		aliases = data.aliases,
 		group = data.group,
-		arguments = function()
+		arguments = function(): ...any
 			if data.type.kind == "command" then
 				return unpack(data.type.arguments)
 			elseif data.type.kind == "intersection" then

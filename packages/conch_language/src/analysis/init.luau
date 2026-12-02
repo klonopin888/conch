@@ -794,6 +794,8 @@ local function fill_suggestions(
 	assert(state.result, "result does not exist")
 
 	if type.kind == "literal" then
+		if type.value == nil then return end
+
 		table.insert(state.result.suggestions, {
 			-- strings get quoted when they aren't a bare word
 			kind = if typeof(type.value) == "string"

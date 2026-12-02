@@ -201,7 +201,8 @@ end
 
 local map_remove_info: {
 	[types.CommandRepresentation]: { language.TypeAnalysisInfo },
-} = {}
+} =
+	{}
 
 --[=[
 Determines which command is the valid overload to use in the case the command
@@ -372,7 +373,7 @@ end
 local function unregister_command(info: types.CommandRepresentation)
 	if not map_remove_info[info] then return end
 
-  commands[info.name] = nil
+	commands[info.name] = nil
 	for _, analysis_info in map_remove_info[info] do
 		analysis_info:remove()
 	end
@@ -515,10 +516,34 @@ local function register_command<T...>(
 			local overload = determine_cmd_type(type_information, ...)
 			if not overload then error "could not match with an overload" end
 
+			local count = select("#", ...)
+			if IS_SERVER then
+				local params = overload.arguments
+				if
+					count > #params
+					and not (params[#params] and params[#params].varargs)
+				then
+					error(
+						`{name}: unexpected argument #{#params + 1}; quote text containing spaces`,
+						0
+					)
+				end
+				for i, param in params do
+					if
+						select(i, ...) == nil
+						and not param.varargs
+						and param.type
+						and not language.matches_type(nil, param.type, true)
+					then
+						error(`{name}: missing <{param.name}>`, 0)
+					end
+				end
+			end
+
 			local custom = { ... }
 			local vararg_converter
 
-			for i = 1, select("#", ...) do
+			for i = 1, count do
 				local value = custom[i]
 				local type = overload.arguments[i]
 
@@ -570,8 +595,7 @@ local function register_command<T...>(
 				runs[name] = os.clock()
 			end
 
-			local results =
-				{ pcall(callback, unpack(custom, 1, select("#", ...))) }
+			local results = { pcall(callback, unpack(custom, 1, count)) }
 			local ok = table.remove(results, 1)
 
 			after_run:fire {

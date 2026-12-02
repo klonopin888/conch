@@ -2,6 +2,7 @@ local ReplicatedStorage = game:GetService "ReplicatedStorage"
 local RunService = game:GetService "RunService"
 
 local language = require "../roblox_packages/language"
+local metadata = require "./metadata"
 
 export type UpdateRolePacket = {
 	name: string,
@@ -36,6 +37,8 @@ export type InvokeCommandPacket = {
 	args: { { unknown } },
 }
 
+export type MetadataSnapshotPacket = metadata.SnapshotPacket
+
 export type InvokeReplyPacket =
 	{
 		status: "ok",
@@ -62,6 +65,7 @@ export type RemoteIndex = {
 	unregister_command: RemoteEvent,
 	log: RemoteEvent,
 	log_command: RemoteEvent,
+	metadata_snapshot: RemoteEvent,
 
 	ready: RemoteEvent,
 }
@@ -133,6 +137,7 @@ function net.server.init()
 		unregister_command = remote "unregister_command",
 		log = remote "log",
 		log_command = remote "log_command",
+		metadata_snapshot = remote "metadata_snapshot",
 
 		ready = remote "ready",
 	}
@@ -160,6 +165,7 @@ function net.client.init()
 		unregister_command = remote "unregister_command",
 		log = remote "log",
 		log_command = remote "log_command",
+		metadata_snapshot = remote "metadata_snapshot",
 
 		ready = remote "ready",
 	}
@@ -194,9 +200,11 @@ function net.client.on_user_roles_update(
 	remotes.update_user_roles.OnClientEvent:Connect(callback :: any)
 end
 
-function net.client.on_command_registered(callback: (
-	info: RegisterCommandPacket
-) -> ())
+function net.client.on_command_registered(
+	callback: (
+		info: RegisterCommandPacket
+	) -> ()
+)
 	assert(net.client.initialized, "client not initialized")
 	assert_run_context "client"
 
@@ -210,6 +218,17 @@ function net.client.on_command_unregistered(callback: (
 	assert_run_context "client"
 
 	remotes.unregister_command.OnClientEvent:Connect(callback :: any)
+end
+
+function net.client.on_metadata_snapshot(
+	callback: (
+		info: MetadataSnapshotPacket
+	) -> ()
+)
+	assert(net.client.initialized, "client not initialized")
+	assert_run_context "client"
+
+	remotes.metadata_snapshot.OnClientEvent:Connect(callback :: any)
 end
 
 function net.client.on_role_info_received(
@@ -305,6 +324,23 @@ function net.server.fire_unregister_command_to(
 	assert_run_context "server"
 
 	remotes.unregister_command:FireClient(player, info)
+end
+
+function net.server.fire_metadata_snapshot(
+	player: Player,
+	info: MetadataSnapshotPacket
+)
+	assert(net.server.initialized, "server not initialized")
+	assert_run_context "server"
+
+	remotes.metadata_snapshot:FireClient(player, info)
+end
+
+function net.server.fire_metadata_snapshot_all(info: MetadataSnapshotPacket)
+	assert(net.server.initialized, "server not initialized")
+	assert_run_context "server"
+
+	remotes.metadata_snapshot:FireAllClients(info)
 end
 
 function net.server.on_command_invoke(callback: (

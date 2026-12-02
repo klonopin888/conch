@@ -166,7 +166,7 @@ function plugin_api.load<T>(front: {
 		return t
 	end
 
-	return process({}, folder)
+	return process({}, front.folder)
 end
 
 plugin_api.find_plugins_api = folder.find_plugins_api

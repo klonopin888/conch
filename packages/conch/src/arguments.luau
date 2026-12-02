@@ -89,6 +89,11 @@ local function register_strange_type<T>(p: {
 	read match: language.Type | ((unknown) -> boolean)?,
 	read exact_match: language.Type | ((unknown) -> boolean)?,
 }): language.StrangeType
+	assert(
+		stored_types[p.id] == nil,
+		`strange type id "{p.id}" is already registered`
+	)
+
 	local strange_type: language.StrangeType = {
 		kind = "strange",
 		type = p.type,
@@ -243,7 +248,7 @@ local function static_enum_from_array<T>(
 	name: string?,
 	description: string?
 ): types.TypeRegistrator<T>
-	const fields: {} = {}
+	local fields = {}
 
 	for i, value in t do
 		fields[i] = literal(value)
@@ -273,7 +278,9 @@ local number_type = register_strange_type {
 
 	convert = function(x: unknown)
 		local value = tonumber(x)
-		if not value then error(`could not convert "{x}" to a number`, 0) end
+		if not value or not math.isfinite(value) then
+			error(`expected a finite number, got "{x}"`, 0)
+		end
 		return value
 	end,
 	match = function(x: unknown) return type(x) == "number" end,
@@ -645,7 +652,11 @@ local duration_type = register_strange_type {
 	id = "__duration_base",
 
 	convert = function(n: unknown): number
-		return if typeof(n) == "number" then n else parse_duration(n)
+		local seconds = if typeof(n) == "number" then n else parse_duration(n)
+		if not math.isfinite(seconds) then
+			error("duration must be finite", 0)
+		end
+		return seconds
 	end,
 
 	match = function(value)

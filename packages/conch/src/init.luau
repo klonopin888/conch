@@ -8,7 +8,9 @@ local console = require "@self/console"
 local constants = require "@self/constants"
 local context = require "@self/context"
 local language = require "./roblox_packages/language"
+local metadata = require "@self/metadata"
 local net = require "@self/net"
+local rank_suggestions = require "@self/rank_suggestions"
 local state = require "@self/state"
 local types = require "@self/types"
 local user = require "@self/user"
@@ -77,6 +79,16 @@ local function set_role(role: types.Role, ...: types.Permission)
 	if IS_SERVER and net.server.initialized then
 		net.server.fire_update_role_perms(role, { ... })
 	end
+end
+
+local function set_metadata_snapshot(id: string, snapshot: unknown): number
+	assert(IS_SERVER, "only the server can replace metadata snapshots")
+
+	local packet = metadata.replace(id, snapshot)
+	if net.server.initialized then
+		net.server.fire_metadata_snapshot_all(packet)
+	end
+	return packet.version
 end
 
 local function get_user(key: Player | string)
@@ -163,7 +175,7 @@ local function invoke_server_command(
 			warn(...)
 			return fail(
 				if has_permissions(user, constants.FULL_OUTPUT_PERMISSION)
-					then tostring((...))
+					then (string.gsub(tostring((...)), "^[^\n]-:%d+: ", "", 1))
 					else nil
 			)
 		end
@@ -229,6 +241,10 @@ local function on_ready(player: Player)
 		roles = user.roles,
 	})
 
+	for _, packet in metadata.packets() do
+		net.server.fire_metadata_snapshot(player, packet)
+	end
+
 	resend_new_commands(get_user(player))
 end
 
@@ -251,6 +267,7 @@ local function initiate_default_lifecycle()
 
 		net.client.on_command_registered(client.register_command)
 		net.client.on_command_unregistered(client.unregister_command)
+		net.client.on_metadata_snapshot(metadata.apply)
 		net.client.on_invoke_reply(client.receive_server_results)
 		net.client.on_log_received(client.log)
 		net.client.on_user_info_received(client.create_local_user)
@@ -292,6 +309,11 @@ return {
 	register_strange_type = arguments.register_strange_type,
 	pluralize_type = arguments.pluralize,
 	wrap_type = arguments.wrap_type,
+	rank_suggestions = rank_suggestions,
+
+	get_metadata_snapshot = metadata.get,
+	set_metadata_snapshot = set_metadata_snapshot,
+	subscribe_metadata = metadata.subscribe,
 
 	execute = function(text: string)
 		local local_user = state.local_user

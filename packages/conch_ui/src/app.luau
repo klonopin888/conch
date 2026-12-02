@@ -4,7 +4,6 @@ local console_output = require "./components/ui/console_output"
 local container = require "./components/core/container"
 local executor = require "./components/ui/executor"
 local language = require "../roblox_packages/language"
-local levenshtein_distance = require "./levenshtein_distance"
 local screen = require "./components/core/screen"
 local state = require "./state"
 local vide = require "../roblox_packages/vide"
@@ -104,59 +103,13 @@ return function()
 		local suggestions = analysis_result and analysis_result.suggestions
 		if not suggestions then return {} end
 
-		local filtered_suggestions = {}
-		local input = string.lower(
-			string.sub(
-				raw_text(),
-				analysis_result.replace.x + 1,
-				cursor_position() - 1
-			)
+		local input = string.sub(
+			raw_text(),
+			analysis_result.replace.x + 1,
+			cursor_position() - 1
 		)
 
-		input = string.gsub(input, `["'](.*)`, "%1", 1)
-
-		local matched_names = {}
-
-		for _, suggestion in suggestions do
-			local start = string.find(
-				string.lower(suggestion.display),
-				string.gsub(input, "^%s", ""),
-				0,
-				true
-			)
-			if not start then continue end
-
-			local score = levenshtein_distance(
-				string.lower(suggestion.display),
-				string.lower(input)
-			)
-			if score == -math.huge then continue end
-			matched_names[suggestion.display] = true
-			table.insert(
-				filtered_suggestions,
-				{ suggestion = suggestion, score = score, prefix = start == 1 }
-			)
-		end
-
-		table.sort(filtered_suggestions, function(a, b)
-			-- every suggestion contains the input, so the distance alone would
-			-- only rank them by length
-			if a.prefix ~= b.prefix then return a.prefix end
-			if a.score ~= b.score then return a.score < b.score end
-			-- prefer the canonical name over an alias
-			return a.suggestion.alias_of == nil and b.suggestion.alias_of ~= nil
-		end)
-
-		local new_suggestions = {}
-
-		for idx, suggestion in filtered_suggestions do
-			-- hide aliases when the command they alias is already listed
-			local alias_of = suggestion.suggestion.alias_of
-			if alias_of and matched_names[alias_of] then continue end
-			table.insert(new_suggestions, suggestion.suggestion)
-		end
-
-		return new_suggestions
+		return conch.rank_suggestions(input, suggestions)
 	end)
 
 	return screen {
