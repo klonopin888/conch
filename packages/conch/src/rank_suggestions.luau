@@ -35,7 +35,7 @@ local function rank_suggestions<T>(
 		if not start then return end
 
 		entry.score =
-			math.min(entry.score, levenshtein_distance(lowered, needle))
+			math.min(entry.score, (levenshtein_distance(lowered, needle)))
 		entry.prefix = entry.prefix or start == 1
 	end
 
